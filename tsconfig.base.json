@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "baseUrl": ".",
+    "paths": {
+      "@context-bridge/core": ["packages/core/src"],
+      "@context-bridge/core/*": ["packages/core/src/*"],
+      "@context-bridge/parsers": ["packages/parsers/src"],
+      "@context-bridge/parsers/*": ["packages/parsers/src/*"],
+      "@context-bridge/extractor": ["packages/extractor/src"],
+      "@context-bridge/extractor/*": ["packages/extractor/src/*"],
+      "@context-bridge/storage": ["packages/storage/src"],
+      "@context-bridge/storage/*": ["packages/storage/src/*"],
+      "@context-bridge/search": ["packages/search/src"],
+      "@context-bridge/search/*": ["packages/search/src/*"],
+      "@context-bridge/shared": ["packages/shared/src"],
+      "@context-bridge/shared/*": ["packages/shared/src/*"]
+    }
+  },
+  "exclude": ["node_modules", "dist"]
+}

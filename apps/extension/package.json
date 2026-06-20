@@ -1,0 +1,11 @@
+{
+  "name": "@context-bridge/extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Context Bridge browser extension - capture AI conversations",
+  "scripts": {
+    "lint": "eslint src/",
+    "validate": "node scripts/validate-manifest.js"
+  },
+  "devDependencies": {}
+}

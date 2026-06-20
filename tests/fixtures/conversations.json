@@ -1,0 +1,59 @@
+[
+  {
+    "title": "ESP32 LED 引脚设计",
+    "create_time": 1717574400,
+    "update_time": 1717576800,
+    "mapping": {
+      "root": {
+        "id": "root",
+        "children": ["msg1", "msg2"],
+        "message": null
+      },
+      "msg1": {
+        "id": "msg1",
+        "parent": "root",
+        "children": ["msg2"],
+        "message": {
+          "id": "msg1",
+          "author": { "role": "user" },
+          "content": { "parts": ["帮我设计 ESP32 的 LED 引脚排布方案"] },
+          "create_time": 1717574400
+        }
+      },
+      "msg2": {
+        "id": "msg2",
+        "parent": "msg1",
+        "children": [],
+        "message": {
+          "id": "msg2",
+          "author": { "role": "assistant" },
+          "content": { "parts": ["好的，我来帮你设计 ESP32 的 LED 引脚排布。建议使用 GPIO 2, 4, 5, 12, 13, 14, 15, 16, 17 这些引脚。"] },
+          "create_time": 1717574500
+        }
+      }
+    }
+  },
+  {
+    "title": "TypeScript 类型体操",
+    "create_time": 1717660800,
+    "update_time": 1717663200,
+    "mapping": {
+      "root": {
+        "id": "root",
+        "children": ["msg3"],
+        "message": null
+      },
+      "msg3": {
+        "id": "msg3",
+        "parent": "root",
+        "children": [],
+        "message": {
+          "id": "msg3",
+          "author": { "role": "user" },
+          "content": { "parts": ["解释 TypeScript 的 Conditional Types"] },
+          "create_time": 1717660800
+        }
+      }
+    }
+  }
+]

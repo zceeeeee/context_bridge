@@ -1,0 +1,29 @@
+{
+  "name": "@context-bridge/parsers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "@context-bridge/core": "workspace:*",
+    "@context-bridge/shared": "workspace:*",
+    "adm-zip": "^0.5.16",
+    "cheerio": "^1.0.0",
+    "glob": "^11.0.0"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "^0.5.7",
+    "typescript": "^5.5.0"
+  }
+}

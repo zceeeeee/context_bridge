@@ -1,0 +1,23 @@
+{
+  "name": "@context-bridge/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@context-bridge/core": "workspace:*",
+    "@context-bridge/extractor": "workspace:*",
+    "@context-bridge/storage": "workspace:*",
+    "@context-bridge/search": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.22.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}

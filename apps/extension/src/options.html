@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Context Bridge Settings</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; margin: 24px; color: #333; }
+    h1 { font-size: 20px; margin-bottom: 16px; }
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+    input[type="text"], input[type="url"] { width: 100%; padding: 8px; border: 1px solid #d0d0d0; border-radius: 6px; font-size: 14px; box-sizing: border-box; }
+    .hint { font-size: 12px; color: #999; margin-top: 4px; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; }
+    button { padding: 8px 20px; background: #3498db; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+    button:hover { background: #2980b9; }
+    .status { margin-top: 12px; font-size: 13px; color: #27ae60; }
+  </style>
+</head>
+<body>
+  <h1>Context Bridge Settings</h1>
+
+  <div class="field">
+    <label for="serverUrl">Local Server URL</label>
+    <input type="url" id="serverUrl" value="http://localhost:3000" placeholder="http://localhost:3000">
+    <div class="hint">The URL of your local Context Bridge server</div>
+  </div>
+
+  <div class="field">
+    <div class="checkbox-row">
+      <input type="checkbox" id="autoSync" checked>
+      <label for="autoSync" style="margin: 0;">Enable auto-sync</label>
+    </div>
+    <div class="hint">Automatically sync new messages when detected on the page</div>
+  </div>
+
+  <div class="field">
+    <label for="syncInterval">Sync interval (seconds)</label>
+    <input type="text" id="syncInterval" value="5" placeholder="5">
+    <div class="hint">Minimum seconds between auto-sync attempts</div>
+  </div>
+
+  <button id="saveBtn">Save</button>
+  <div id="status" class="status" style="display: none;"></div>
+
+  <script src="options.js"></script>
+</body>
+</html>

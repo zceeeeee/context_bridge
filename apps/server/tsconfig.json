@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "composite": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "paths": {}
+  },
+  "include": ["src/**/*"],
+  "references": [
+    { "path": "../../packages/core" },
+    { "path": "../../packages/storage" },
+    { "path": "../../packages/parsers" },
+    { "path": "../../packages/extractor" },
+    { "path": "../../packages/search" },
+    { "path": "../../packages/shared" }
+  ]
+}
