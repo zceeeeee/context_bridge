@@ -1,4 +1,4 @@
-import { readFile, readdir, stat, mkdir, writeFile } from 'fs/promises'
+import { readFile, readdir, mkdir } from 'fs/promises'
 import { join, extname, basename } from 'path'
 import { tmpdir } from 'os'
 import { randomUUID } from 'crypto'
@@ -11,9 +11,9 @@ import type { ProgressCallback } from './progress.js'
 import { createProgressInfo } from './progress.js'
 
 // Dynamic imports for ESM-only / CJS modules
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let AdmZipClass: any
-let globFn: ((pattern: string, options?: any) => Promise<string[]>) | undefined
+type AdmZipInstance = { getEntries: () => Array<{ isDirectory: boolean; entryName: string; getData: () => Buffer }> }
+let AdmZipClass: (new (filePath: string) => AdmZipInstance) | undefined
+let globFn: ((pattern: string, options?: Record<string, unknown>) => Promise<string[]>) | undefined
 
 async function ensureAdmZip() {
   if (!AdmZipClass) {
@@ -259,6 +259,9 @@ export class FileImporter {
     let skipped = 0
 
     try {
+      if (!AdmZipClass) {
+        throw new Error('Failed to load adm-zip module')
+      }
       const zip = new AdmZipClass(filePath)
       const entries = zip.getEntries()
       const tempDir = join(tmpdir(), `context-bridge-${randomUUID()}`)
@@ -266,8 +269,7 @@ export class FileImporter {
       await mkdir(tempDir, { recursive: true })
 
       // Filter for parseable files
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const parseableEntries = entries.filter((entry: any) => {
+      const parseableEntries = entries.filter((entry: { isDirectory: boolean; entryName: string; getData: () => Buffer }) => {
         if (entry.isDirectory) return false
         const ext = extname(entry.entryName).toLowerCase()
         return ['.json', '.jsonl', '.html', '.htm'].includes(ext)

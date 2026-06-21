@@ -42,6 +42,13 @@ importRoutes.post('/', async (c) => {
     return c.json({ error: 'filePath is required and must be a string' }, 400)
   }
 
+  // Validate file extension
+  const ext = filePath.toLowerCase().split('.').pop()
+  const allowedExts = ['json', 'jsonl', 'zip', 'html', 'htm']
+  if (!ext || !allowedExts.includes(ext)) {
+    return c.json({ error: `Unsupported file type: .${ext}. Allowed: ${allowedExts.join(', ')}` }, 400)
+  }
+
   // Resolve safe base directory for imports
   const importBaseDir = process.env.CONTEXT_BRIDGE_DATA_DIR || './data'
 

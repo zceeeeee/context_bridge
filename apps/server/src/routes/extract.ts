@@ -38,6 +38,10 @@ const extractRoutes = new Hono()
 extractRoutes.post('/:conversationId', async (c) => {
   const conversationId = c.req.param('conversationId')
 
+  if (!conversationId || typeof conversationId !== 'string' || conversationId.trim().length === 0) {
+    return c.json({ error: 'conversationId is required' }, 400)
+  }
+
   try {
     const pipelineInstance = getPipeline()
     const result = await pipelineInstance.processConversation(conversationId)
@@ -71,6 +75,14 @@ extractRoutes.post('/batch', async (c) => {
 
   if (!Array.isArray(conversationIds) || conversationIds.length === 0) {
     return c.json({ error: 'conversationIds must be a non-empty array' }, 400)
+  }
+
+  if (conversationIds.length > 100) {
+    return c.json({ error: 'Too many conversationIds. Max: 100' }, 400)
+  }
+
+  if (!conversationIds.every((id) => typeof id === 'string' && id.trim().length > 0)) {
+    return c.json({ error: 'All conversationIds must be non-empty strings' }, 400)
   }
 
   const taskId = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`

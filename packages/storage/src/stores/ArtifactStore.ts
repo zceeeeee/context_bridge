@@ -28,6 +28,7 @@ export interface UpdateArtifactInput {
   filePath?: string
 }
 
+/** Store for managing artifact records in SQLite. */
 export class ArtifactStore {
   private db: Database.Database
 

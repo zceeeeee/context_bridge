@@ -67,10 +67,11 @@ Claude Code：[通过 MCP 读取记忆]
 ## 核心功能
 
 ### 数据采集
+- ✅ **浏览器插件实时采集**：安装后自动捕获 ChatGPT/Claude 的每条新消息，零手动操作
+- ✅ **历史聊天记录爬取**：一键导入 ChatGPT/Claude 上的所有历史对话（通过平台 API）
 - ✅ **文件导入**：支持 `.json`、`.zip`、`.html`、`.jsonl` 格式
 - ✅ **平台解析器**：ChatGPT、Claude、Gemini、Codex、通用 JSON
-- ✅ **浏览器插件**：Manifest V3，支持 ChatGPT/Claude 网页端采集
-- ✅ **增量导入**：自动去重，跳过已导入的会话
+- ✅ **增量导入**：自动去重，跳已导入的会话
 - ✅ **批量导入**：支持文件夹递归扫描
 
 ### 数据处理
@@ -88,7 +89,7 @@ Claude Code：[通过 MCP 读取记忆]
 - ✅ **全文搜索**：SQLite FTS5，支持高亮和筛选
 - ✅ **上下文包**：Token 感知的上下文打包，可直接注入 Agent prompt
 - ✅ **本地 API**：RESTful HTTP API
-- ✅ **MCP Server**：6 个标准 MCP 工具
+- ✅ **MCP Server**：7 个标准 MCP 工具
 - ✅ **CLI 工具**：命令行操作
 
 ---
@@ -159,16 +160,18 @@ Claude Code：[通过 MCP 读取记忆]
 
 | 层 | 技术 | 说明 |
 |---|------|------|
-| 包管理 | pnpm | Monorepo workspace |
-| 语言 | TypeScript 5.5+ | 全栈统一 |
+| 包管理 | pnpm | Monorepo workspace (12 个包) |
+| 语言 | TypeScript 5.9 | ESM 模块 |
 | 前端 | React 18 + Vite | SPA 应用 |
 | HTTP 服务 | Hono | 轻量高性能 |
-| 数据库 | SQLite + better-sqlite3 | 本地优先 |
+| 数据库 | SQLite + better-sqlite3 | 本地优先，WAL 模式 |
 | 全文搜索 | SQLite FTS5 | 内置，无需外部依赖 |
 | MCP | @modelcontextprotocol/sdk | Agent 集成 |
-| CLI | Commander | 命令行工具 |
-| 浏览器插件 | Manifest V3 | Chrome 扩展 |
-| LLM 调用 | Vercel AI SDK / 直接 API | 摘要和记忆提取 |
+| CLI | Commander + chalk | 命令行工具 |
+| 浏览器插件 | Manifest V3 | Chrome 扩展，实时采集 |
+| LLM 调用 | OpenAI SDK / Anthropic SDK | 摘要和记忆提取 |
+| 日志 | pino | 结构化日志 |
+| 测试 | Vitest | 单元测试 |
 
 ---
 
@@ -209,7 +212,28 @@ pnpm dev
 服务启动后访问：
 - **API 服务**：http://localhost:3000
 - **健康检查**：http://localhost:3000/health
-- **前端界面**：http://localhost:5173（需单独启动前端）
+- **Web 界面**：http://localhost:5173（需单独启动前端）
+
+### 启动 Web 界面
+
+```bash
+# 启动前端开发服务器
+pnpm -F @context-bridge/web dev
+
+# 浏览器打开 http://localhost:5173
+```
+
+Web 界面提供 6 个功能页面：
+
+| 页面 | 功能 |
+|------|------|
+| **Dashboard** | 系统状态、最近对话、快速操作 |
+| **Library** | 对话列表、平台筛选、分页浏览 |
+| **Search** | 全文搜索、结果高亮 |
+| **Memory** | 记忆列表、类型筛选、置信度过滤 |
+| **Projects** | 项目卡片、状态显示 |
+| **Import** | 文件拖拽上传 |
+| **Settings** | 服务器状态、插件安装指南、MCP 配置 |
 
 ### 快速体验
 
@@ -264,6 +288,61 @@ curl "http://localhost:3000/search?q=ESP32"
 
 ---
 
+## 浏览器插件（核心亮点）
+
+Context Bridge 的浏览器插件是数据采集的核心，提供两种模式：
+
+### 模式 1：实时自动采集
+
+安装插件后，**自动生效，零手动操作**：
+
+```
+1. 打开 chatgpt.com 或 claude.ai
+2. 正常聊天
+3. 插件自动捕获每条新消息
+4. 每 5 条或 10 秒批量同步到本地服务器
+5. 服务器不可用时缓存在本地，恢复后自动重发
+```
+
+### 模式 2：历史记录爬取
+
+一键导入平台上**所有**历史对话：
+
+```
+1. 打开 chatgpt.com 或 claude.ai
+2. 点击浏览器插件图标
+3. 点击 "📥 Import All History"
+4. 插件通过平台 API 获取所有对话列表
+5. 逐条获取完整对话内容
+6. 批量导入到 Context Bridge
+```
+
+**技术原理**：插件的 Content Script 与页面共享 session cookies，可以直接调用平台的内部 API（如 ChatGPT 的 `/backend-api/conversations`），无需额外认证。
+
+### 安装方法
+
+```bash
+# 1. 编译插件（如有修改）
+pnpm build
+
+# 2. 打开 Chrome → chrome://extensions/
+# 3. 开启"开发者模式"
+# 4. 点击"加载已解压的扩展程序"
+# 5. 选择 apps/extension 目录
+```
+
+### 插件状态面板
+
+点击插件图标查看实时状态：
+- **Server**：本地服务器连接状态
+- **Auto-capture**：自动采集是否激活
+- **Last sync**：最后同步时间
+- **Buffered**：待发送的消息数
+- **Sync Now**：手动触发同步
+- **Import All History**：爬取所有历史对话
+
+---
+
 ## 项目结构
 
 ```
@@ -281,7 +360,7 @@ context_bridge/
 │   │   │       └── reindex.ts
 │   │   └── package.json
 │   │
-│   ├── web/                 # React 前端
+│   ├── web/                 # React 前端（6 个功能页面）
 │   │   ├── src/
 │   │   │   ├── components/  # UI 组件
 │   │   │   │   ├── Layout.tsx
@@ -291,13 +370,15 @@ context_bridge/
 │   │   │   │   ├── ImportProgress.tsx
 │   │   │   │   └── ImportHistory.tsx
 │   │   │   ├── pages/       # 页面
-│   │   │   │   ├── Library.tsx
-│   │   │   │   ├── Projects.tsx
-│   │   │   │   ├── Memory.tsx
-│   │   │   │   ├── Import.tsx
-│   │   │   │   ├── Search.tsx
-│   │   │   │   └── Settings.tsx
+│   │   │   │   ├── Dashboard.tsx   # 仪表盘（状态+最近对话）
+│   │   │   │   ├── Library.tsx     # 对话列表（筛选+分页）
+│   │   │   │   ├── Projects.tsx    # 项目卡片网格
+│   │   │   │   ├── Memory.tsx      # 记忆列表（类型+置信度）
+│   │   │   │   ├── Import.tsx      # 文件拖拽上传
+│   │   │   │   ├── Search.tsx      # 全文搜索
+│   │   │   │   └── Settings.tsx    # 设置+状态
 │   │   │   └── hooks/       # React Hooks
+│   │   │       ├── useApi.ts       # 共享 API 客户端
 │   │   │       ├── useSearch.ts
 │   │   │       ├── useImport.ts
 │   │   │       └── useDragDrop.ts
@@ -311,17 +392,21 @@ context_bridge/
 │   │   ├── src/index.ts
 │   │   └── package.json
 │   │
-│   └── extension/           # 浏览器插件
+│   └── extension/           # 浏览器插件（实时采集 + 历史爬取）
 │       ├── manifest.json
 │       ├── src/
-│       │   ├── popup.html
-│       │   ├── popup.js
-│       │   ├── background.js
-│       │   ├── content-chatgpt.js
-│       │   ├── content-claude.js
+│       │   ├── popup.html           # 状态面板
+│       │   ├── popup.js             # 状态面板逻辑
+│       │   ├── background.js        # 消息缓冲、批量同步、离线队列
+│       │   ├── content-chatgpt.js   # ChatGPT 实时采集
+│       │   ├── content-chatgpt-history.js  # ChatGPT 历史爬取
+│       │   ├── content-claude.js    # Claude 实时采集
+│       │   ├── content-claude-history.js   # Claude 历史爬取
+│       │   ├── options.html         # 设置页面
+│       │   ├── options.js           # 设置逻辑
 │       │   └── lib/
-│       │       ├── api-client.js
-│       │       └── storage.js
+│       │       ├── api-client.js    # 服务端 API 客户端
+│       │       └── storage.js       # chrome.storage 封装
 │       └── package.json
 │
 ├── packages/
@@ -423,7 +508,7 @@ GET /health
 }
 ```
 
-#### 导入数据
+#### 导入数据（文件路径）
 
 ```http
 POST /import
@@ -439,6 +524,52 @@ Content-Type: application/json
 ```json
 {
   "taskId": "a5b9651e-415f-4351-a8f6-fa9eaf04b1f9"
+}
+```
+
+#### 上传文件
+
+```http
+POST /upload
+Content-Type: multipart/form-data
+
+file: <文件>
+platform: chatgpt  // 可选
+```
+
+**响应**：
+```json
+{
+  "taskId": "a5b9651e-..."
+}
+```
+
+#### 批量导入（浏览器插件专用）
+
+```http
+POST /conversations/bulk
+Content-Type: application/json
+
+{
+  "conversations": [
+    {
+      "platform": "chatgpt",
+      "title": "ESP32 LED 引脚设计",
+      "url": "https://chatgpt.com/c/abc123",
+      "messages": [
+        { "role": "user", "content": "帮我设计 ESP32 的 LED 引脚排布" },
+        { "role": "assistant", "content": "建议使用 GPIO 2, 4, 5, 12, 13, 14, 15, 16, 17" }
+      ]
+    }
+  ]
+}
+```
+
+**响应**：
+```json
+{
+  "imported": 1,
+  "skipped": 0
 }
 ```
 
@@ -641,7 +772,7 @@ GET /extract/memory/:id
 
 ## MCP 工具
 
-Context Bridge 提供 6 个 MCP 工具，供 Claude Code 等 Agent 调用。
+Context Bridge 提供 7 个 MCP 工具，供 Claude Code 等 Agent 调用。
 
 ### 配置
 
@@ -727,6 +858,18 @@ Context Bridge 提供 6 个 MCP 工具，供 Claude Code 等 Agent 调用。
 ```
 
 **返回**：结构化上下文包，可直接注入 Agent prompt。
+
+#### reprocess_conversation
+
+重新执行提取流水线（摘要、记忆、标签）。
+
+```json
+{
+  "id": "f5272d3c-..."
+}
+```
+
+**返回**：提取结果，包含 summary、memoryCount、tagCount、errors。
 
 ---
 
@@ -1025,6 +1168,22 @@ A: 导入数据后需要先建立索引：
 curl -X POST http://localhost:3000/reindex
 ```
 
+### Q: 浏览器插件无法自动采集？
+
+A: 检查以下几点：
+1. 确保本地服务已启动（`node apps/server/dist/index.js`）
+2. 插件 popup 中 Server 状态应显示 "Connected"
+3. 确保在 chatgpt.com 或 claude.ai 页面上
+4. 刷新页面后等待几秒钟让插件初始化
+
+### Q: 历史记录爬取很慢？
+
+A: 历史爬取需要逐条获取对话详情，每次请求间隔 200-500ms 以避免触发平台限流。100 条对话大约需要 1-2 分钟。这是正常行为。
+
+### Q: 插件显示 "Offline" 状态？
+
+A: 这表示本地服务器不可达。插件会自动将采集的数据缓存在本地队列中（最多 100 条），服务器恢复后会自动重发。每 30 秒检查一次服务器状态。
+
 ### Q: 如何使用中文路径？
 
 A: 当前版本对中文路径支持有限，建议：
@@ -1055,23 +1214,30 @@ A: 确保：
 
 ### 已完成 ✅
 
-- [x] Monorepo 项目结构
-- [x] 核心类型定义
-- [x] SQLite 数据库存储
+- [x] Monorepo 项目结构（12 个 workspace 包）
+- [x] 核心类型定义（Conversation, Message, Memory, Project, Artifact, ImportTask）
+- [x] SQLite 数据库存储（WAL 模式，版本化迁移）
 - [x] ChatGPT / Claude / Gemini / Codex 解析器
-- [x] 文件导入（JSON / ZIP / HTML）
+- [x] 文件导入（JSON / ZIP / HTML / JSONL）
+- [x] 文件上传端点（POST /upload，50MB 限制）
 - [x] 全文搜索（FTS5）
-- [x] HTTP API 服务
-- [x] MCP Server
-- [x] CLI 工具
-- [x] 浏览器插件基础框架
-- [x] 自动摘要和记忆提取
+- [x] HTTP API 服务（14 个端点）
+- [x] MCP Server（7 个工具）
+- [x] CLI 工具（6 个命令）
+- [x] Web 前端（7 个功能页面：Dashboard, Library, Search, Memory, Projects, Import, Settings）
+- [x] 浏览器插件实时自动采集（MutationObserver + 批量同步）
+- [x] 浏览器插件历史记录爬取（通过平台 API 批量导入）
+- [x] 自动摘要和记忆提取（LLM 驱动，带重试机制）
+- [x] 结构化日志（pino）
+- [x] 单元测试（Vitest，56 个测试用例，9 个测试文件）
+- [x] 路径安全防护（safeResolve + null-byte 检测）
+- [x] 离线缓冲（服务器不可用时自动缓存，恢复后重发）
+- [x] 请求 ID 中间件（X-Request-Id 头）
 
 ### 进行中 🚧
 
-- [ ] 前端 UI 完善
 - [ ] 语义搜索（向量索引）
-- [ ] Playwright 网页抓取
+- [ ] 更多测试覆盖
 
 ### 计划中 📋
 
@@ -1080,7 +1246,8 @@ A: 确保：
 - [ ] 加密备份
 - [ ] 项目图谱可视化
 - [ ] 团队协作
-- [ ] 更多平台支持（Midjourney, Stable Diffusion 等）
+- [ ] 更多平台支持（Gemini、Codex 浏览器插件）
+- [ ] Playwright 网页抓取（兜底方案）
 
 ---
 

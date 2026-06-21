@@ -21,6 +21,7 @@ interface ClaudeConversation {
   account?: { uuid: string }
 }
 
+/** Parser for Claude conversation export format. */
 export class ClaudeParser implements Parser {
   readonly platform = Platform.Claude
 

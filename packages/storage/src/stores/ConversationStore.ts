@@ -32,6 +32,7 @@ export interface UpdateConversationInput {
   rawStatus?: RawStatus
 }
 
+/** Store for managing conversation records in SQLite. */
 export class ConversationStore {
   private db: Database.Database
 

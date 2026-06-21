@@ -95,3 +95,15 @@ export async function listConversations(params = {}) {
   const query = qs.toString() ? `?${qs}` : '';
   return request(`/conversations${query}`);
 }
+
+/**
+ * Send captured conversations to the server in bulk.
+ * @param {Array} conversations - Array of conversation objects
+ * @returns {Promise<{imported: number, skipped: number}>}
+ */
+export async function sendConversations(conversations) {
+  return request('/conversations/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ conversations }),
+  });
+}

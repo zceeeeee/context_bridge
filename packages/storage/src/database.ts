@@ -4,6 +4,7 @@ import { dirname, resolve } from 'path'
 
 let db: Database.Database | null = null
 
+/** Get or create the singleton SQLite database connection. */
 export function getDatabase(dbPath?: string): Database.Database {
   if (db) return db
 
@@ -23,6 +24,7 @@ export function getDatabase(dbPath?: string): Database.Database {
   return db
 }
 
+/** Close the singleton database connection. */
 export function closeDatabase(): void {
   if (db) {
     db.close()
@@ -30,6 +32,7 @@ export function closeDatabase(): void {
   }
 }
 
+/** Close and reset the singleton database connection. */
 export function resetDatabase(): void {
   closeDatabase()
 }

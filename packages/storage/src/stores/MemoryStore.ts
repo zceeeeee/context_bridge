@@ -25,6 +25,7 @@ export interface UpdateMemoryInput {
   sourceConversations?: string[]
 }
 
+/** Store for managing extracted memory records in SQLite. */
 export class MemoryStore {
   private db: Database.Database
 

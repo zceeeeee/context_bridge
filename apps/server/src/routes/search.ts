@@ -11,7 +11,7 @@ import {
   searchMemories,
   ContextPackBuilder,
 } from '@context-bridge/search'
-import type { Platform, MemoryType } from '@context-bridge/core'
+import type { Platform, MemoryType, ProjectStatus } from '@context-bridge/core'
 
 initializeDatabase()
 
@@ -137,7 +137,8 @@ searchRoutes.get('/memory', (c) => {
   }
 
   const type = c.req.query('type') as MemoryType | undefined
-  const minConfidence = Number(c.req.query('minConfidence')) || 0
+  const minConfidenceRaw = Number(c.req.query('minConfidence'))
+  const minConfidence = isNaN(minConfidenceRaw) ? 0 : Math.max(0, Math.min(1, minConfidenceRaw))
   const limit = Math.min(Number(c.req.query('limit')) || 20, 50)
   const offset = Math.max(Number(c.req.query('offset')) || 0, 0)
 
@@ -176,7 +177,7 @@ searchRoutes.get('/projects', (c) => {
   const limit = Math.min(Number(c.req.query('limit')) || 20, 100)
 
   let projects = status
-    ? projectStore.getByStatus(status as any)
+    ? projectStore.getByStatus(status as ProjectStatus)
     : projectStore.getAll()
 
   if (query && query.trim()) {

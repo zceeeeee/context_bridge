@@ -61,6 +61,7 @@ interface GeminiConversation {
   response?: string
 }
 
+/** Parser for Google Gemini (Takeout) conversation export format. */
 export class GeminiParser implements Parser {
   readonly platform = Platform.Gemini
 

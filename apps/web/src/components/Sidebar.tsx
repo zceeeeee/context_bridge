@@ -1,7 +1,8 @@
 import { NavLink } from 'react-router-dom'
 
 const navItems = [
-  { to: '/', label: 'Library' },
+  { to: '/', label: 'Dashboard' },
+  { to: '/library', label: 'Library' },
   { to: '/projects', label: 'Projects' },
   { to: '/memory', label: 'Memory' },
   { to: '/import', label: 'Import' },

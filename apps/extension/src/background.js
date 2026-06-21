@@ -1,21 +1,26 @@
 /**
  * Background service worker for Context Bridge extension.
- * Handles message routing, state management, and orchestrates imports.
+ * Handles automatic conversation capture with buffering and batching.
  */
 
-import { checkHealth, importData } from './lib/api-client.js';
+import { checkHealth } from './lib/api-client.js';
 import {
   getLastSyncTime,
   setLastSyncTime,
   getSyncStatus,
   setSyncStatus,
   addImportHistory,
+  getServerUrl,
 } from './lib/storage.js';
 
-// ─── Auto-sync rate limiting ────────────────────────────────────────────────
+// ─── State ─────────────────────────────────────────────────────────────────
 
-let lastImportTime = 0;
-const MIN_IMPORT_INTERVAL = 5000; // 5 seconds minimum between imports
+let conversationBuffer = [];
+let flushTimer = null;
+let offlineQueue = [];
+const BUFFER_SIZE = 5;
+const FLUSH_INTERVAL = 10000; // 10 seconds
+const MAX_OFFLINE_QUEUE = 100;
 
 // ─── Message handler ────────────────────────────────────────────────────────
 
@@ -23,151 +28,226 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   handleMessage(message, sender).then(sendResponse).catch((err) => {
     sendResponse({ error: err.message });
   });
-  // Return true to indicate async response
   return true;
 });
 
-/**
- * Route incoming messages to the appropriate handler.
- * @param {{type: string, payload?: any}} message
- * @param {chrome.runtime.MessageSender} sender
- * @returns {Promise<any>}
- */
 async function handleMessage(message, _sender) {
   switch (message.type) {
+    case 'CONVERSATION_CAPTURED':
+      return handleCaptured(message.payload);
     case 'CHECK_HEALTH':
       return handleCheckHealth();
-
-    case 'IMPORT_CURRENT':
-      return handleImportCurrent(message.payload);
-
-    case 'IMPORT_ALL':
-      return handleImportAll(message.payload);
-
     case 'GET_STATUS':
       return handleGetStatus();
-
-    case 'CONTENT_DATA':
-      return handleContentData(message.payload);
-
+    case 'FLUSH_NOW':
+      return handleFlushNow();
+    case 'SCRAPE_HISTORY':
+      return handleScrapeHistory(message.payload);
+    case 'HISTORY_PROGRESS':
+      return handleHistoryProgress(message.payload);
     default:
-      throw new Error(`Unknown message type: ${message.type}`);
+      return { error: `Unknown message type: ${message.type}` };
   }
 }
 
 // ─── Handlers ───────────────────────────────────────────────────────────────
 
+async function handleCaptured(payload) {
+  if (!payload?.platform || !payload?.messages?.length) {
+    return { skipped: true };
+  }
+
+  // Add to buffer
+  conversationBuffer.push({
+    platform: payload.platform,
+    title: payload.title,
+    url: payload.url,
+    messages: payload.messages,
+    tags: payload.tags || [],
+  });
+
+  // Update status
+  await setSyncStatus({
+    running: true,
+    phase: 'capturing',
+    buffered: conversationBuffer.length,
+    sent: 0,
+  });
+
+  // Flush if buffer is full
+  if (conversationBuffer.length >= BUFFER_SIZE) {
+    await flushBuffer();
+  } else {
+    // Schedule flush
+    scheduleFlush();
+  }
+
+  return { buffered: conversationBuffer.length };
+}
+
 async function handleCheckHealth() {
-  const result = await checkHealth();
-  return result;
-}
-
-/**
- * Handle import of data collected from a content script.
- * The content script sends data via CONTENT_DATA, which triggers this.
- */
-async function handleImportCurrent(payload) {
-  if (!payload || !payload.platform) {
-    throw new Error('Invalid payload: missing platform');
-  }
-
-  await setSyncStatus({ running: true, phase: 'importing', progress: 0, total: 1 });
-
   try {
-    const result = await importData({
-      platform: payload.platform,
-      conversations: payload.conversations || [],
-      meta: { lastSyncTime: await getLastSyncTime() },
-    });
-
-    await setLastSyncTime();
-    await addImportHistory({
-      timestamp: new Date().toISOString(),
-      platform: payload.platform,
-      count: result.imported || 0,
-      status: 'success',
-    });
-    await setSyncStatus({ running: false, phase: 'idle', progress: 1, total: 1 });
-
-    return { success: true, ...result };
+    const result = await checkHealth();
+    return result;
   } catch (err) {
-    await setSyncStatus({ running: false, phase: 'error', progress: 0, total: 1 });
-    await addImportHistory({
-      timestamp: new Date().toISOString(),
-      platform: payload.platform,
-      count: 0,
-      status: `error: ${err.message}`,
-    });
-    throw err;
+    return { status: 'error', error: err.message };
   }
-}
-
-/**
- * Handle "Import All History" — sends a request to the active tab's
- * content script to collect all visible conversations.
- */
-async function handleImportAll(payload) {
-  const platform = payload?.platform;
-  if (!platform) {
-    throw new Error('Missing platform for import all');
-  }
-
-  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-  const tab = tabs[0];
-  if (!tab?.id) {
-    throw new Error('No active tab found');
-  }
-
-  await setSyncStatus({ running: true, phase: 'collecting', progress: 0, total: 0 });
-
-  // Ask the content script to collect all history
-  const response = await chrome.tabs.sendMessage(tab.id, {
-    type: 'COLLECT_ALL',
-  });
-
-  if (!response || response.error) {
-    await setSyncStatus({ running: false, phase: 'error', progress: 0, total: 0 });
-    throw new Error(response?.error || 'Content script collection failed');
-  }
-
-  // Now import what we collected
-  return handleImportCurrent({
-    platform,
-    conversations: response.conversations || [],
-  });
 }
 
 async function handleGetStatus() {
   const status = await getSyncStatus();
   const lastSync = await getLastSyncTime();
-  return { syncStatus: status, lastSyncTime: lastSync };
+  return {
+    syncStatus: status,
+    lastSyncTime: lastSync,
+    bufferSize: conversationBuffer.length,
+    offlineQueueSize: offlineQueue.length,
+  };
 }
 
-/**
- * Handle data pushed from a content script (e.g. on page load or mutation).
- * Applies rate limiting to prevent flooding the server with rapid imports.
- */
-async function handleContentData(payload) {
-  if (!payload?.platform || !payload?.conversations?.length) {
-    return { skipped: true };
-  }
-
-  // Rate limit: skip if last import was too recent
-  const now = Date.now();
-  if (now - lastImportTime < MIN_IMPORT_INTERVAL) {
-    return { skipped: true, reason: 'rate_limited' };
-  }
-  lastImportTime = now;
-
-  return handleImportCurrent(payload);
+async function handleFlushNow() {
+  await flushBuffer();
+  return { success: true, remaining: conversationBuffer.length };
 }
+
+async function handleScrapeHistory(payload) {
+  const { platform, maxConversations = 100 } = payload || {};
+
+  // Get active tab
+  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+  const tab = tabs[0];
+  if (!tab?.id) throw new Error('No active tab found');
+
+  // Send scrape request to content script
+  const response = await chrome.tabs.sendMessage(tab.id, {
+    type: 'SCRAPE_PLATFORM_HISTORY',
+    payload: { platform, maxConversations },
+  });
+
+  if (response?.error) {
+    throw new Error(response.error);
+  }
+
+  return response;
+}
+
+async function handleHistoryProgress(payload) {
+  // Forward progress updates to the popup/options page
+  chrome.runtime.sendMessage({
+    type: 'HISTORY_PROGRESS_UPDATE',
+    payload,
+  }).catch(() => {
+    // No listeners (popup closed) — ignore
+  });
+
+  return { received: true };
+}
+
+// ─── Buffer Management ──────────────────────────────────────────────────────
+
+function scheduleFlush() {
+  if (flushTimer) clearTimeout(flushTimer);
+  flushTimer = setTimeout(() => {
+    flushBuffer().catch(console.error);
+  }, FLUSH_INTERVAL);
+}
+
+async function flushBuffer() {
+  if (conversationBuffer.length === 0) return;
+
+  const toSend = [...conversationBuffer];
+  conversationBuffer = [];
+
+  try {
+    const serverUrl = await getServerUrl();
+    const response = await fetch(`${serverUrl}/conversations/bulk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ conversations: toSend }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Server responded ${response.status}`);
+    }
+
+    const result = await response.json();
+    await setLastSyncTime();
+    await addImportHistory({
+      timestamp: new Date().toISOString(),
+      platform: toSend[0]?.platform || 'mixed',
+      count: result.imported || 0,
+      status: 'success',
+    });
+
+    await setSyncStatus({
+      running: false,
+      phase: 'idle',
+      lastSent: toSend.length,
+      lastResult: result,
+    });
+
+    // Try to send offline queue
+    if (offlineQueue.length > 0) {
+      await flushOfflineQueue();
+    }
+  } catch (err) {
+    console.error('[Context Bridge] Failed to send conversations:', err);
+
+    // Add to offline queue
+    offlineQueue.push(...toSend);
+    if (offlineQueue.length > MAX_OFFLINE_QUEUE) {
+      offlineQueue = offlineQueue.slice(-MAX_OFFLINE_QUEUE);
+    }
+
+    await setSyncStatus({
+      running: false,
+      phase: 'offline',
+      error: err.message,
+      offlineQueueSize: offlineQueue.length,
+    });
+  }
+}
+
+async function flushOfflineQueue() {
+  if (offlineQueue.length === 0) return;
+
+  const toSend = [...offlineQueue];
+  offlineQueue = [];
+
+  try {
+    const serverUrl = await getServerUrl();
+    const response = await fetch(`${serverUrl}/conversations/bulk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ conversations: toSend }),
+    });
+
+    if (response.ok) {
+      const result = await response.json();
+      await setLastSyncTime();
+      console.log('[Context Bridge] Offline queue flushed:', result);
+    } else {
+      // Put back in queue
+      offlineQueue.unshift(...toSend);
+    }
+  } catch (err) {
+    // Put back in queue
+    offlineQueue.unshift(...toSend);
+  }
+}
+
+// ─── Periodic offline retry ─────────────────────────────────────────────────
+
+setInterval(() => {
+  if (offlineQueue.length > 0) {
+    flushOfflineQueue().catch(() => {});
+  }
+}, 30000); // Every 30 seconds
 
 // ─── Extension lifecycle ────────────────────────────────────────────────────
 
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === 'install') {
-    console.log('[Context Bridge] Extension installed');
-  } else if (details.reason === 'update') {
-    console.log('[Context Bridge] Extension updated to', chrome.runtime.getManifest().version);
+    console.log('[Context Bridge] Extension installed - auto-capture enabled');
   }
 });

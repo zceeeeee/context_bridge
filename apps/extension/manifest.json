@@ -5,10 +5,13 @@
   "description": "Capture and export AI conversations from ChatGPT, Claude, Gemini, and Codex",
   "permissions": [
     "activeTab",
+    "tabs",
     "storage"
   ],
   "host_permissions": [
-    "http://localhost:*/*"
+    "http://localhost:*/*",
+    "https://gemini.google.com/*",
+    "https://chat.codex.openai.com/*"
   ],
   "action": {
     "default_popup": "src/popup.html"
@@ -31,6 +34,20 @@
         "https://claude.ai/*"
       ],
       "js": ["src/content-claude.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": ["src/content-gemini.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://chat.codex.openai.com/*"
+      ],
+      "js": ["src/content-codex.js"],
       "run_at": "document_idle"
     }
   ],

@@ -46,6 +46,7 @@ interface GenericConversation {
   data?: unknown[]
 }
 
+/** Fallback parser for generic JSON conversation structures. */
 export class GenericJSONParser implements Parser {
   readonly platform = Platform.ChatGPT // Default platform for generic imports
 

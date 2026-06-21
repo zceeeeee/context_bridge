@@ -36,6 +36,7 @@ export interface UpdateImportTaskInput {
   failedItems?: number
 }
 
+/** Store for managing import task records in SQLite. */
 export class ImportTaskStore {
   private db: Database.Database
 

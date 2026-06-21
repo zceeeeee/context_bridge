@@ -27,6 +27,7 @@ interface ChatGPTConversation {
   current_node?: string
 }
 
+/** Parser for ChatGPT conversation export format (conversations.json). */
 export class ChatGPTParser implements Parser {
   readonly platform = Platform.ChatGPT
 

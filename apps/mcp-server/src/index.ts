@@ -53,7 +53,14 @@ server.tool(
     limit: z.number().min(1).max(50).default(10).describe('Max results to return'),
   },
   async ({ query, platform, limit }) => {
-    const results = searchConversations({ query, limit, platform: platform as any })
+    const trimmedQuery = query.trim()
+    if (!trimmedQuery) {
+      return {
+        content: [{ type: 'text' as const, text: 'Query must not be empty' }],
+        isError: true,
+      }
+    }
+    const results = searchConversations({ query: trimmedQuery, limit, platform: platform as any })
     return {
       content: [
         {
@@ -120,7 +127,14 @@ server.tool(
     limit: z.number().min(1).max(50).default(10).describe('Max results'),
   },
   async ({ query, type, minConfidence, limit }) => {
-    const results = searchMemories({ query, limit, type: type as any })
+    const trimmedQuery = query.trim()
+    if (!trimmedQuery) {
+      return {
+        content: [{ type: 'text' as const, text: 'Query must not be empty' }],
+        isError: true,
+      }
+    }
+    const results = searchMemories({ query: trimmedQuery, limit, type: type as any })
     const filtered = results.filter((r) => r.item.confidence >= minConfidence)
     return {
       content: [
@@ -245,8 +259,15 @@ server.tool(
     includeProject: z.boolean().default(true).describe('Include related project info'),
   },
   async ({ query, maxTokens, includeProject }) => {
+    const trimmedQuery = query.trim()
+    if (!trimmedQuery) {
+      return {
+        content: [{ type: 'text' as const, text: 'Query must not be empty' }],
+        isError: true,
+      }
+    }
     const pack = contextPackBuilder.build({
-      query,
+      query: trimmedQuery,
       maxTokens,
       includeProject,
     })

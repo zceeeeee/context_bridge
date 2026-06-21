@@ -57,12 +57,16 @@ export class ParserRegistry {
    * Returns the first matching parser's results, or throws if none match.
    */
   autoParse(data: string | object): { platform: Platform; conversations: ParsedConversation[] } {
+    const errors: { platform: string; error: string }[] = []
+
     for (const [platform, parser] of this.parsers) {
       try {
         if (parser.canParse(data)) {
           return { platform, conversations: parser.parse(data) }
         }
       } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        errors.push({ platform, error: message })
         logger.debug({ parser: platform, error: err }, 'Parser failed, trying next')
         continue
       }
@@ -75,11 +79,16 @@ export class ParserRegistry {
           return { platform: this.fallbackParser.platform, conversations: this.fallbackParser.parse(data) }
         }
       } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        errors.push({ platform: this.fallbackParser.platform, error: message })
         logger.debug({ error: err }, 'Fallback parser failed')
       }
     }
 
-    throw new Error('No parser found that can handle this data')
+    const details = errors.length > 0
+      ? ` Parser errors: ${errors.map((e) => `[${e.platform}] ${e.error}`).join('; ')}`
+      : ''
+    throw new Error(`No parser found that can handle this data.${details}`)
   }
 
   /**

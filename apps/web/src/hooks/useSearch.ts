@@ -132,28 +132,28 @@ export function useSearch(options: UseSearchOptions = {}): UseSearchReturn {
         // Normalize response
         const searchResponse: SearchResponse = {
           query: data.query || searchQuery,
-          conversations: (data.conversations || []).map((item: any) => ({
+          conversations: (data.conversations || []).map((item: Record<string, unknown>) => ({
             ...item,
             type: 'conversation' as const,
-            title: item.title || item.snippet?.slice(0, 50) || 'Untitled',
+            title: (item.title as string) || (item.snippet as string)?.slice(0, 50) || 'Untitled',
           })),
-          messages: (data.messages || []).map((item: any) => ({
+          messages: (data.messages || []).map((item: Record<string, unknown>) => ({
             ...item,
             type: 'message' as const,
-            title: item.snippet?.slice(0, 50) || item.content?.slice(0, 50) || 'Message',
+            title: (item.snippet as string)?.slice(0, 50) || (item.content as string)?.slice(0, 50) || 'Message',
           })),
-          memories: (data.memories || []).map((item: any) => ({
+          memories: (data.memories || []).map((item: Record<string, unknown>) => ({
             ...item,
             type: 'memory' as const,
-            title: `[${item.type}] ${item.content?.slice(0, 40) || ''}`,
+            title: `[${item.type}] ${(item.content as string)?.slice(0, 40) || ''}`,
           })),
         }
 
         searchCache.set(cacheKey, searchResponse)
         setResults(searchResponse)
-      } catch (err: any) {
-        if (err.name === 'AbortError') return
-        setError(err.message || 'Search failed')
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return
+        setError(err instanceof Error ? err.message : 'Search failed')
       } finally {
         if (!controller.signal.aborted) {
           setIsSearching(false)

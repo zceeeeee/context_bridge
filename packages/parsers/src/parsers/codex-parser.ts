@@ -45,6 +45,7 @@ interface CodexSession {
   session?: CodexSession
 }
 
+/** Parser for OpenAI Codex CLI conversation history format. */
 export class CodexParser implements Parser {
   readonly platform = Platform.Codex
 

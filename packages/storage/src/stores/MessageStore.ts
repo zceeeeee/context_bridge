@@ -27,6 +27,7 @@ export interface UpdateMessageInput {
   attachments?: Attachment[]
 }
 
+/** Store for managing message records in SQLite. */
 export class MessageStore {
   private db: Database.Database
 

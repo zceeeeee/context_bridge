@@ -22,6 +22,7 @@ const MIGRATIONS: Record<number, (db: Database.Database) => void> = {
   },
 }
 
+/** Initialize the database schema and run pending migrations. */
 export function initializeDatabase(db?: Database.Database): void {
   const database = db ?? getDatabase()
 

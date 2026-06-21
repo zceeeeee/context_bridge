@@ -10,9 +10,26 @@ import {
   initializeDatabase,
 } from '@context-bridge/storage'
 import { searchConversations, searchMessages, searchMemories, reindex } from '@context-bridge/search'
-import { safeResolve, PathTraversalError } from '@context-bridge/core'
+import { safeResolve, PathTraversalError, Platform } from '@context-bridge/core'
+import type { MemoryType, ProjectStatus } from '@context-bridge/core'
 
 const program = new Command()
+
+// Global error handlers
+process.on('uncaughtException', (err) => {
+  console.error(chalk.red.bold('Unexpected Error'))
+  console.error(chalk.red(`  ${err.message}`))
+  if (process.env.DEBUG) {
+    console.error(chalk.gray(err.stack))
+  }
+  process.exit(1)
+})
+
+process.on('unhandledRejection', (reason) => {
+  console.error(chalk.red.bold('Unhandled Promise Rejection'))
+  console.error(chalk.red(`  ${reason instanceof Error ? reason.message : String(reason)}`))
+  process.exit(1)
+})
 
 program
   .name('context-bridge')
@@ -101,7 +118,12 @@ program
       }
       console.log(`  ${chalk.gray('Status:')} ${result.status}`)
     } catch (err) {
-      console.error(chalk.red(`Import failed: ${err}`))
+      console.error('')
+      console.error(chalk.red.bold('Import Failed'))
+      console.error(chalk.red(`  ${err instanceof Error ? err.message : String(err)}`))
+      if (err instanceof Error && err.stack) {
+        console.error(chalk.gray(`  Stack: ${err.stack.split('\n').slice(1, 3).join(' <- ')}`))
+      }
       process.exit(1)
     }
   })
@@ -115,17 +137,63 @@ program
   .option('-t, --type <type>', 'Search type: conversations, messages, memories, all', 'all')
   .option('-l, --limit <n>', 'Max results', '10')
   .option('-p, --platform <platform>', 'Filter by platform')
-  .action((query: string, options: { type: string; limit: string; platform?: string }) => {
+  .option('--json', 'Output results as JSON')
+  .action((query: string, options: { type: string; limit: string; platform?: string; json?: boolean }) => {
     initializeDatabase()
 
     const limit = parseInt(options.limit, 10)
-    const searchOpts = { query, limit, platform: options.platform as any }
+    if (isNaN(limit) || limit < 1) {
+      console.error(chalk.red('Error: --limit must be a positive integer'))
+      process.exit(1)
+    }
+    const searchOpts = { query, limit, platform: options.platform as Platform | undefined }
+
+    if (options.json) {
+      const jsonOutput: Record<string, unknown> = { query, type: options.type }
+
+      if (options.type === 'all' || options.type === 'conversations') {
+        jsonOutput.conversations = searchConversations(searchOpts).map((r) => ({
+          id: r.item.id,
+          title: r.item.title,
+          platform: r.item.platform,
+          summary: r.item.summary,
+          tags: r.item.tags,
+          score: r.rank,
+        }))
+      }
+
+      if (options.type === 'all' || options.type === 'messages') {
+        jsonOutput.messages = searchMessages(searchOpts).map((r) => ({
+          id: r.item.id,
+          role: r.item.role,
+          content: r.item.content,
+          conversationId: r.item.conversationId,
+          score: r.rank,
+        }))
+      }
+
+      if (options.type === 'all' || options.type === 'memories') {
+        jsonOutput.memories = searchMemories(searchOpts).map((r) => ({
+          id: r.item.id,
+          type: r.item.type,
+          content: r.item.content,
+          confidence: r.item.confidence,
+          score: r.rank,
+        }))
+      }
+
+      console.log(JSON.stringify(jsonOutput, null, 2))
+      return
+    }
 
     console.log(chalk.blue(`Searching for: "${query}"`))
     console.log('')
 
+    let totalResults = 0
+
     if (options.type === 'all' || options.type === 'conversations') {
       const convResults = searchConversations(searchOpts)
+      totalResults += convResults.length
       if (convResults.length > 0) {
         console.log(chalk.bold.underline('Conversations:'))
         for (const r of convResults) {
@@ -143,6 +211,7 @@ program
 
     if (options.type === 'all' || options.type === 'messages') {
       const msgResults = searchMessages(searchOpts)
+      totalResults += msgResults.length
       if (msgResults.length > 0) {
         console.log(chalk.bold.underline('Messages:'))
         for (const r of msgResults) {
@@ -156,6 +225,7 @@ program
 
     if (options.type === 'all' || options.type === 'memories') {
       const memResults = searchMemories(searchOpts)
+      totalResults += memResults.length
       if (memResults.length > 0) {
         console.log(chalk.bold.underline('Memories:'))
         for (const r of memResults) {
@@ -164,6 +234,10 @@ program
         }
         console.log('')
       }
+    }
+
+    if (totalResults === 0) {
+      console.log(chalk.yellow('No results found.'))
     }
   })
 
@@ -182,7 +256,7 @@ projectCmd
     const store = new ProjectStore()
 
     const projects = options.status
-      ? store.getByStatus(options.status as any)
+      ? store.getByStatus(options.status as ProjectStatus)
       : store.getAll()
 
     if (projects.length === 0) {
@@ -256,7 +330,7 @@ memoryCmd
     initializeDatabase()
     const store = new MemoryStore()
 
-    let memories = options.type ? store.getByType(options.type as any) : store.getAll()
+    let memories = options.type ? store.getByType(options.type as MemoryType) : store.getAll()
     const minConf = parseFloat(options.minConfidence)
     if (minConf > 0) {
       memories = memories.filter((m) => m.confidence >= minConf)
@@ -296,7 +370,7 @@ memoryCmd
     initializeDatabase()
     const store = new MemoryStore()
 
-    const memories = options.type ? store.getByType(options.type as any) : store.getAll()
+    const memories = options.type ? store.getByType(options.type as MemoryType) : store.getAll()
     const json = JSON.stringify(memories, null, 2)
 
     if (options.output) {
@@ -322,7 +396,12 @@ program
       await import('@context-bridge/server')
       console.log(chalk.green(`Server running at http://localhost:${port}`))
     } catch (err) {
-      console.error(chalk.red(`Failed to start server: ${err}`))
+      console.error('')
+      console.error(chalk.red.bold('Server Failed to Start'))
+      console.error(chalk.red(`  ${err instanceof Error ? err.message : String(err)}`))
+      if (err instanceof Error && 'code' in err && err.code === 'EADDRINUSE') {
+        console.error(chalk.yellow(`  Hint: Port ${port} is already in use. Try --port with a different number.`))
+      }
       process.exit(1)
     }
   })
@@ -342,6 +421,39 @@ program
     console.log(`  Conversations: ${result.conversations}`)
     console.log(`  Messages: ${result.messages}`)
     console.log(`  Memories: ${result.memories}`)
+  })
+
+// ==================== Stats Command ====================
+
+program
+  .command('stats')
+  .description('Show database statistics')
+  .option('--json', 'Output as JSON')
+  .action((options: { json?: boolean }) => {
+    initializeDatabase()
+
+    const conversationStore = new ConversationStore()
+    const memoryStore = new MemoryStore()
+    const projectStore = new ProjectStore()
+
+    const stats = {
+      conversations: conversationStore.count(),
+      memories: memoryStore.count(),
+      projects: projectStore.count(),
+    }
+
+    if (options.json) {
+      console.log(JSON.stringify(stats, null, 2))
+      return
+    }
+
+    console.log(chalk.bold.underline('Context Bridge Statistics'))
+    console.log('')
+    console.log(`  ${chalk.green('Conversations:')} ${stats.conversations}`)
+    console.log(`  ${chalk.magenta('Memories:')}     ${stats.memories}`)
+    console.log(`  ${chalk.cyan('Projects:')}     ${stats.projects}`)
+    console.log('')
+    console.log(chalk.gray(`Total items: ${stats.conversations + stats.memories + stats.projects}`))
   })
 
 // ==================== Parse ====================

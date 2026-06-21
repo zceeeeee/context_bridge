@@ -28,6 +28,7 @@ export interface UpdateProjectInput {
   artifacts?: string[]
 }
 
+/** Store for managing project records in SQLite. */
 export class ProjectStore {
   private db: Database.Database
 

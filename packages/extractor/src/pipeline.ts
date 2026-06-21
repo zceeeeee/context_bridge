@@ -1,4 +1,3 @@
-import { MemoryType } from '@context-bridge/core'
 import type { Conversation, Message } from '@context-bridge/core'
 import { ConversationStore, MessageStore, MemoryStore, ProjectStore } from '@context-bridge/storage'
 import type { LLMClient } from './llm/client.js'
@@ -28,6 +27,7 @@ export interface BatchResult {
   results: ExtractionResult[]
 }
 
+/** Orchestrates the full extraction pipeline: summary, memory, project, tags, persist. */
 export class ExtractionPipeline {
   private summarizer: Summarizer
   private memoryExtractor: MemoryExtractor

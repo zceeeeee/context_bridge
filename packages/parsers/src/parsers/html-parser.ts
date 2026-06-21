@@ -2,8 +2,7 @@ import { Platform, generateId } from '@context-bridge/core'
 import type { Parser, ParsedConversation, ParsedMessage } from './parser-interface.js'
 
 // Dynamic import for cheerio (ESM-only in newer versions)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let cheerioLoad: ((html: string) => any) | undefined
+let cheerioLoad: ((html: string) => ReturnType<typeof import('cheerio').load>) | undefined
 
 async function ensureCheerio() {
   if (!cheerioLoad) {
@@ -20,6 +19,7 @@ async function ensureCheerio() {
  *   - Generic HTML with role-labeled message blocks
  *   - Plain HTML with sequential message-like content
  */
+/** Parser for HTML conversation exports (ChatGPT share pages, generic HTML). */
 export class HtmlParser implements Parser {
   readonly platform = Platform.ChatGPT
 

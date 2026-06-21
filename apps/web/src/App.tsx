@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
 import Layout from './components/Layout'
+import Dashboard from './pages/Dashboard'
 import Library from './pages/Library'
 import Projects from './pages/Projects'
 import Memory from './pages/Memory'
@@ -11,7 +12,8 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<Layout />}>
-        <Route index element={<Library />} />
+        <Route index element={<Dashboard />} />
+        <Route path="library" element={<Library />} />
         <Route path="projects" element={<Projects />} />
         <Route path="memory" element={<Memory />} />
         <Route path="import" element={<Import />} />

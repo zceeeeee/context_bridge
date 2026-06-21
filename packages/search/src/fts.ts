@@ -94,6 +94,7 @@ END;
 
 // ==================== Initialization ====================
 
+/** Initialize FTS5 virtual tables and triggers for full-text search. */
 export function initializeFTS(db?: Database.Database): void {
   const database = db ?? getDatabase()
 
@@ -146,6 +147,7 @@ interface ConversationFTSRow {
   snippet: string
 }
 
+/** Search conversations using FTS5 full-text search. */
 export function searchConversations(
   options: SearchOptions,
   db?: Database.Database,
@@ -196,6 +198,7 @@ interface MessageFTSRow {
   snippet: string
 }
 
+/** Search messages using FTS5 full-text search. */
 export function searchMessages(
   options: SearchOptions,
   db?: Database.Database,
@@ -238,6 +241,7 @@ interface MemoryFTSRow {
   snippet: string
 }
 
+/** Search memories using FTS5 full-text search. */
 export function searchMemories(
   options: SearchOptions,
   db?: Database.Database,
@@ -278,6 +282,7 @@ export function searchMemories(
 
 // ==================== Reindex ====================
 
+/** Drop and rebuild all FTS5 indexes from source tables. */
 export function reindex(db?: Database.Database): { conversations: number; messages: number; memories: number } {
   const database = db ?? getDatabase()
 

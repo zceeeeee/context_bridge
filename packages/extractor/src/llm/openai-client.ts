@@ -9,6 +9,7 @@ export interface OpenAIClientConfig {
   model?: string
 }
 
+/** LLM client implementation using the OpenAI API. */
 export class OpenAIClient implements LLMClient {
   private client: OpenAI
   private defaultModel: string
